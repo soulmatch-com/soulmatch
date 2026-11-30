@@ -41,6 +41,9 @@ export async function GET(request: NextRequest) {
   const status = params.get('status')
   const source = params.get('source')
   const query = params.get('q')?.trim()
+  const page = Math.max(1, Math.min(100000, Number.parseInt(params.get('page') || '1', 10) || 1))
+  const pageSize = [5, 10, 25, 50].includes(Number(params.get('pageSize'))) ? Number(params.get('pageSize')) : 5
+  const eventDate = params.get('eventDate')
   const supabase = createAdminClient()
 
   const { error: expiryError } = await supabase.from('leads').update({ status: 'expired' }).lt('event_date', indiaToday()).in('status', expirableLeadStatuses)
@@ -48,19 +51,21 @@ export async function GET(request: NextRequest) {
     console.error('Unable to expire past-event leads', { code: expiryError.code, message: expiryError.message })
   }
 
-  let leadsQuery = supabase.from('leads').select('*').order('created_at', { ascending: false }).limit(200)
+  let leadsQuery = supabase.from('leads').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: false }).range((page - 1) * pageSize, page * pageSize - 1)
   if (status === 'expired') leadsQuery = leadsQuery.eq('status', 'expired')
   else leadsQuery = leadsQuery.neq('status', 'expired')
   if (statuses.includes(status as (typeof statuses)[number]) && status !== 'expired') leadsQuery = leadsQuery.eq('status', status)
   if (sources.includes(source as (typeof sources)[number])) leadsQuery = leadsQuery.eq('source', source)
+  if (eventDate && /^\d{4}-\d{2}-\d{2}$/.test(eventDate)) leadsQuery = leadsQuery.eq('event_date', eventDate)
+  if (params.get('followUp') === 'overdue') leadsQuery = leadsQuery.in('status', expirableLeadStatuses).lt('next_follow_up_at', new Date().toISOString())
   if (query) {
     const safeQuery = query.replace(/[,().]/g, ' ')
     leadsQuery = leadsQuery.or(`contact_name.ilike.%${safeQuery}%,mobile.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%`)
   }
 
-  const { data, error } = await leadsQuery
+  const { data, error, count } = await leadsQuery
   if (error) return NextResponse.json({ error: 'Unable to load leads' }, { status: 500 })
-  return NextResponse.json({ leads: data ?? [] })
+  return NextResponse.json({ leads: data ?? [], total: count ?? 0 })
 }
 
 export async function POST(request: NextRequest) {

@@ -2,132 +2,103 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ExternalLink, Filter, Plus, Search } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { ArrowRight, BarChart3, Bell, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, ExternalLink, Plus, RotateCcw, Search, Sparkles, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-type Lead = {
-  id: string; source: string; status: string; contact_name: string; mobile: string | null; email: string | null
-  requirement_summary: string | null; event_type: string | null; event_date: string | null; event_session: string | null; total_members: number | null; next_follow_up_at: string | null; created_at: string
-}
-type LeadStats = { newToday: number; pendingFollowUps: number; overdueFollowUps: number; confirmed: number }
-
+type Lead = { id: string; source: string; status: string; contact_name: string; mobile: string | null; email: string | null; event_type: string | null; event_date: string | null; event_session: string | null; total_members: number | null; next_follow_up_at: string | null }
+type LeadStats = { newToday: number; pendingFollowUps: number; overdueFollowUps: number; confirmed: number; active: number }
 const statuses = ['all', 'new', 'contacted', 'follow_up', 'qualified', 'confirmed', 'completed', 'lost', 'expired']
 const sources = ['all', 'website', 'instagram', 'whatsapp', 'call', 'referral', 'other']
-const label = (value: string) => value.replace('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
-const statusClass: Record<string, string> = {
-  new: 'bg-blue-100 text-blue-800', contacted: 'bg-amber-100 text-amber-800', follow_up: 'bg-violet-100 text-violet-800',
-  qualified: 'bg-cyan-100 text-cyan-800', confirmed: 'bg-emerald-100 text-emerald-800', completed: 'bg-green-100 text-green-800', lost: 'bg-rose-100 text-rose-800', expired: 'bg-slate-200 text-slate-700',
-}
-const eventTypeLabel: Record<string, string> = { '60th-marriage': '60th Marriage', '70th-marriage': '70th Marriage', '80th-marriage': '80th Marriage' }
-const sessionLabel: Record<string, string> = { one_session: '1 session', two_sessions: '2 sessions' }
+const label = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
+const statusClass: Record<string, string> = { new: 'bg-blue-100 text-blue-800', contacted: 'bg-amber-100 text-amber-800', follow_up: 'bg-violet-100 text-violet-800', qualified: 'bg-cyan-100 text-cyan-800', confirmed: 'bg-emerald-100 text-emerald-800', completed: 'bg-green-100 text-green-800', lost: 'bg-rose-100 text-rose-800', expired: 'bg-slate-200 text-slate-700' }
+const eventLabels: Record<string, string> = { '60th-marriage': '60th Marriage', '70th-marriage': '70th Marriage', '80th-marriage': '80th Marriage' }
+const sessions: Record<string, string> = { one_session: '1 session', two_sessions: '2 sessions' }
+const inputClass = 'h-11 min-w-0 w-full rounded-lg border border-violet-100 bg-white px-3 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-violet-300'
+const dateLabel = (value: string | null, dateOnly = false) => value ? new Date(dateOnly ? `${value}T00:00:00` : value).toLocaleDateString('en-IN', { timeZone: dateOnly ? undefined : 'Asia/Kolkata' }) : '—'
 
 export default function LeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([])
+  const [stats, setStats] = useState<LeadStats | null>(null)
+  const [statsError, setStatsError] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [status, setStatus] = useState('all')
   const [source, setSource] = useState('all')
   const [search, setSearch] = useState('')
-  const [stats, setStats] = useState<LeadStats | null>(null)
-  const [error, setError] = useState('')
+  const [eventDate, setEventDate] = useState('')
+  const [overdue, setOverdue] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(5)
+  const [total, setTotal] = useState(0)
+  const [asOf, setAsOf] = useState(0)
 
-  useEffect(() => { fetch('/api/admin/leads/stats').then(async (response) => { if (response.ok) setStats(await response.json()) }).catch(() => undefined) }, [])
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/admin/leads/stats', { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error('Unable to load insights')
+      setStats(await response.json())
+    }).catch(() => { if (!controller.signal.aborted) setStatsError(true) })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       setLoading(true)
-      const params = new URLSearchParams()
+      const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
       if (status !== 'all') params.set('status', status)
       if (source !== 'all') params.set('source', source)
       if (search.trim()) params.set('q', search.trim())
+      if (eventDate) params.set('eventDate', eventDate)
+      if (overdue) params.set('followUp', 'overdue')
       try {
         const response = await fetch(`/api/admin/leads?${params}`, { signal: controller.signal })
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || 'Unable to load leads.')
-        setLeads(data.leads)
-        setError('')
+        setLeads(data.leads); setTotal(data.total); setAsOf(Date.now()); setError('')
+        if (page > 1 && (page - 1) * pageSize >= data.total) setPage(Math.max(1, Math.ceil(data.total / pageSize)))
       } catch (reason) {
         if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Unable to load leads.')
       } finally { if (!controller.signal.aborted) setLoading(false) }
     }, 250)
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [status, source, search])
+  }, [status, source, search, eventDate, overdue, page, pageSize])
 
-  return <div className="container mx-auto min-w-0 max-w-7xl px-4 py-10">
-    <div className="mb-5 flex justify-end">
-      <Button asChild className="h-11 w-full sm:w-auto xl:h-10"><Link href="/admin/leads/new"><Plus className="mr-2 h-4 w-4" />Add lead</Link></Button>
-    </div>
+  const reset = () => { setSearch(''); setSource('all'); setStatus('all'); setEventDate(''); setOverdue(false); setPage(1) }
+  const cards = [
+    { title: 'New today', value: stats?.newToday, icon: Users, iconClass: 'bg-violet-50 text-violet-600', valueClass: 'text-blue-700' },
+    { title: 'Upcoming follow-ups', value: stats?.pendingFollowUps, icon: CalendarDays, iconClass: 'bg-orange-50 text-amber-700', valueClass: 'text-amber-700' },
+    { title: 'Overdue', value: stats?.overdueFollowUps, icon: CircleAlert, iconClass: 'bg-rose-50 text-rose-600', valueClass: 'text-rose-700' },
+    { title: 'Confirmed', value: stats?.confirmed, icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-700', valueClass: 'text-emerald-700' },
+  ]
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+  return <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mb-5 flex justify-end"><Button asChild className="h-11 bg-violet-800 hover:bg-violet-900"><Link href="/admin/leads/new"><Plus className="mr-2 size-4" />Add Lead</Link></Button></div>
     {error && <p role="alert" className="mb-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
-    {stats && <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {[['New today', stats.newToday, 'text-blue-700'], ['Follow-ups due', stats.pendingFollowUps, 'text-amber-700'], ['Overdue', stats.overdueFollowUps, 'text-rose-700'], ['Confirmed', stats.confirmed, 'text-emerald-700']].map(([title, value, colour]) => <div key={String(title)} className="min-w-0 rounded-xl border bg-white p-4"><p className="text-sm text-slate-600">{title}</p><p className={`mt-1 break-words text-2xl font-bold ${colour}`}>{value}</p></div>)}
-    </div>}
-    <div className="mb-5 grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_180px]">
-      <label className="relative min-w-0 sm:col-span-2 xl:col-span-1">
-        <span className="sr-only">Search leads</span>
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
-        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, mobile or email" className="h-11 w-full min-w-0 rounded-md border border-slate-300 pl-9 pr-3 text-base xl:text-sm" />
-      </label>
-      <label className="relative min-w-0">
-        <span className="sr-only">Lead source</span>
-        <Filter aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
-        <select value={source} onChange={(event) => setSource(event.target.value)} className="h-11 w-full min-w-0 appearance-none rounded-md border border-slate-300 bg-white pl-9 pr-3 text-base xl:text-sm">{sources.map((item) => <option key={item} value={item}>{label(item)}</option>)}</select>
-      </label>
-      <select aria-label="Lead status" value={status} onChange={(event) => setStatus(event.target.value)} className="h-11 w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 text-base xl:text-sm">{statuses.map((item) => <option key={item} value={item}>{item === 'all' ? 'All active leads' : label(item)}</option>)}</select>
+    {statsError && <p role="alert" className="mb-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">Unable to load lead insights.</p>}
+    <div className="grid min-w-0 gap-5 2xl:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="min-w-0 space-y-5">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ title, value, icon: Icon, iconClass, valueClass }) => <div key={title} className="flex min-w-0 items-center gap-3 rounded-xl border border-violet-100 bg-white p-4 shadow-sm"><span className={`rounded-xl p-3 ${iconClass}`}><Icon className="size-6" /></span><div className="min-w-0"><p className="text-sm text-slate-600">{title}</p><p className={`mt-1 text-2xl font-bold ${valueClass}`}>{value ?? '—'}</p></div></div>)}</div>
+        <div className="grid gap-3 rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_160px_160px_160px_auto]">
+          <label className="relative"><span className="sr-only">Search leads</span><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-violet-500" /><input className={`${inputClass} pl-9`} value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Search name, mobile or email" /></label>
+          <select aria-label="Lead status" className={inputClass} value={status} onChange={event => { setStatus(event.target.value); setOverdue(false); setPage(1) }}>{statuses.map(item => <option key={item} value={item}>{item === 'all' ? 'All active leads' : label(item)}</option>)}</select>
+          <select aria-label="Lead source" className={inputClass} value={source} onChange={event => { setSource(event.target.value); setPage(1) }}>{sources.map(item => <option key={item} value={item}>{item === 'all' ? 'All sources' : label(item)}</option>)}</select>
+          <label><span className="sr-only">Event date</span><input aria-label="Event date" type="date" className={inputClass} value={eventDate} onChange={event => { setEventDate(event.target.value); setPage(1) }} /></label>
+          <Button variant="outline" className="h-11 border-violet-200 text-violet-800" onClick={reset}><RotateCcw className="mr-2 size-4" />Reset</Button>
+        </div>
+        {overdue && <div className="flex items-center gap-3 text-sm text-rose-700">Showing overdue follow-ups <button className="underline" onClick={() => { setOverdue(false); setPage(1) }}>Clear filter</button></div>}
+        <section aria-label="Leads list" className="overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
+          <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b border-violet-100 bg-violet-50/70 text-xs uppercase text-violet-800"><tr>{['Lead', 'Event', 'Event date', 'Session / Members', 'Source', 'Status', 'Follow-up', 'Actions'].map(column => <th key={column} scope="col" className="px-4 py-3 font-semibold">{column}</th>)}</tr></thead>
+            <tbody className="divide-y divide-violet-100">{!loading && !error && leads.map(lead => {
+              const isOverdue = !!lead.next_follow_up_at && new Date(lead.next_follow_up_at).getTime() < asOf && ['new', 'contacted', 'follow_up', 'qualified'].includes(lead.status)
+              return <tr key={lead.id} className="hover:bg-violet-50/40"><td className="px-4 py-4"><div className="flex items-center gap-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-violet-100 font-semibold text-violet-800">{lead.contact_name.charAt(0).toUpperCase()}</span><div><p className="font-semibold text-slate-900">{lead.contact_name}</p><p className="mt-1 text-xs text-slate-500">{lead.mobile || lead.email || 'No contact detail'}</p></div></div></td><td className="px-4 py-4">{lead.event_type ? eventLabels[lead.event_type] || label(lead.event_type) : '—'}</td><td className="whitespace-nowrap px-4 py-4">{dateLabel(lead.event_date, true)}</td><td className="px-4 py-4">{[lead.event_session ? sessions[lead.event_session] || label(lead.event_session) : null, lead.total_members ? `${lead.total_members} members` : null].filter(Boolean).join(' · ') || '—'}</td><td className="px-4 py-4">{label(lead.source)}</td><td className="px-4 py-4"><span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${statusClass[lead.status] || 'bg-slate-100'}`}>{label(lead.status)}</span></td><td className={`whitespace-nowrap px-4 py-4 ${isOverdue ? 'font-semibold text-rose-700' : ''}`}>{dateLabel(lead.next_follow_up_at)}</td><td className="px-4 py-4"><Button asChild variant="outline" size="sm" className="border-violet-200 text-violet-800"><Link href={`/admin/leads/${lead.id}`}>Open <ExternalLink className="ml-1 size-3.5" /></Link></Button></td></tr>
+            })}{loading && <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">Loading leads…</td></tr>}{!loading && !error && leads.length === 0 && <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No leads match these filters.</td></tr>}</tbody></table></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-violet-100 px-4 py-4 text-sm text-slate-600"><p>Showing {total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} of {total} leads</p><div className="flex items-center gap-2"><label htmlFor="lead-page-size">Rows per page:</label><select id="lead-page-size" className="h-9 rounded-md border border-violet-100 bg-white px-2" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1) }}>{[5, 10, 25, 50].map(size => <option key={size}>{size}</option>)}</select><button aria-label="Previous page" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)} className="ml-2 rounded-md border border-violet-100 p-2 disabled:opacity-40"><ChevronLeft className="size-4" /></button><span className="px-2">{page} / {totalPages}</span><button aria-label="Next page" disabled={page >= totalPages || loading} onClick={() => setPage(page + 1)} className="rounded-md border border-violet-100 p-2 disabled:opacity-40"><ChevronRight className="size-4" /></button></div></div>
+        </section>
+      </div>
+      <aside className="grid content-start gap-5 sm:grid-cols-2 2xl:grid-cols-1"><section className="rounded-xl border border-violet-100 bg-white p-4 shadow-sm"><div className="flex items-start gap-3 border-b border-violet-100 pb-4"><BarChart3 className="mt-1 size-6 text-violet-700" /><div><h2 className="font-bold text-slate-900">Quick Insights</h2><p className="text-sm text-slate-500">Lead pipeline at a glance.</p></div></div><div className="divide-y divide-violet-100">{[{ title: 'Total active leads', value: stats?.active, icon: Users }, { title: 'New today', value: stats?.newToday, icon: Sparkles }, { title: 'Upcoming follow-ups', value: stats?.pendingFollowUps, icon: CalendarDays }, { title: 'Overdue', value: stats?.overdueFollowUps, icon: CircleAlert }, { title: 'Confirmed', value: stats?.confirmed, icon: CheckCircle2 }].map(({ title, value, icon: Icon }) => <div key={title} className="flex items-center gap-3 py-3 text-sm"><span className="rounded-lg bg-violet-50 p-2 text-violet-700"><Icon className="size-4" /></span><span className="flex-1">{title}</span><strong className="text-violet-800">{value ?? '—'}</strong></div>)}</div></section>
+        <section className="rounded-xl border border-violet-100 bg-white p-4 shadow-sm"><div className="flex gap-3"><span className="h-fit rounded-xl bg-violet-50 p-3 text-violet-700"><Bell className="size-5" /></span><div><h2 className="font-bold text-slate-900">Follow-up Reminder</h2><p className="mt-1 text-sm text-slate-600">{stats ? `${stats.overdueFollowUps} leads are overdue for follow-up.` : 'Overdue follow-ups appear here.'}</p></div></div><button onClick={() => { setStatus('all'); setSource('all'); setSearch(''); setEventDate(''); setOverdue(true); setPage(1) }} className="mt-4 flex w-full items-center justify-between rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100">View Overdue Leads <ArrowRight className="size-4" /></button></section></aside>
     </div>
-    <section aria-label="Leads list" className="min-w-0 overflow-hidden rounded-xl border bg-white">
-      <table className="block w-full text-left text-sm xl:table xl:table-fixed">
-        <thead className="hidden border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-500 xl:table-header-group">
-          <tr>
-            <th scope="col" className="w-[22%] px-4 py-3">Lead</th>
-            <th scope="col" className="w-[12%] px-3 py-3">Event</th>
-            <th scope="col" className="w-[10%] px-3 py-3">Date</th>
-            <th scope="col" className="w-[13%] px-3 py-3">Session / Members</th>
-            <th scope="col" className="w-[9%] px-3 py-3">Source</th>
-            <th scope="col" className="w-[12%] px-3 py-3">Status</th>
-            <th scope="col" className="w-[10%] px-3 py-3">Follow-up</th>
-            <th scope="col" className="w-[12%] px-3 py-3"><span className="sr-only">Open</span></th>
-          </tr>
-        </thead>
-        <tbody className="block divide-y xl:table-row-group">
-          {leads.map((lead) => <tr key={lead.id} className="grid grid-cols-2 items-start gap-3 p-4 hover:bg-slate-50 xl:table-row xl:p-0">
-            <td className="col-span-2 row-start-1 block min-w-0 [overflow-wrap:anywhere] xl:table-cell xl:px-4 xl:py-4">
-              <p className="font-medium text-slate-900">{lead.contact_name}</p>
-              <p className="mt-1 text-slate-500">{lead.mobile || lead.email || 'No contact detail'}</p>
-            </td>
-            <td className="col-start-1 row-start-3 block min-w-0 text-slate-700 [overflow-wrap:anywhere] xl:table-cell xl:px-3 xl:py-4">
-              <span className="mb-1 block text-xs text-slate-500 xl:hidden">Event</span>
-              {lead.event_type ? eventTypeLabel[lead.event_type] : '—'}
-            </td>
-            <td className="col-start-2 row-start-3 block min-w-0 text-slate-700 [overflow-wrap:anywhere] xl:table-cell xl:px-3 xl:py-4">
-              <span className="mb-1 block text-xs text-slate-500 xl:hidden">Date</span>
-              {lead.event_date ? new Date(`${lead.event_date}T00:00:00`).toLocaleDateString() : '—'}
-            </td>
-            <td className="col-start-1 row-start-4 block min-w-0 text-slate-700 xl:table-cell xl:px-3 xl:py-4">
-              <span className="mb-1 block text-xs text-slate-500 xl:hidden">Session / Members</span>
-              <p>{lead.event_session ? sessionLabel[lead.event_session] : '—'}</p>
-              {lead.total_members && <p className="mt-1 break-words text-xs text-slate-500">{lead.total_members} members</p>}
-            </td>
-            <td className="col-start-2 row-start-2 block min-w-0 [overflow-wrap:anywhere] xl:table-cell xl:px-3 xl:py-4">
-              <span className="mb-1 block text-xs text-slate-500 xl:hidden">Source</span>
-              {label(lead.source)}
-            </td>
-            <td className="col-start-1 row-start-2 block min-w-0 xl:table-cell xl:px-3 xl:py-4">
-              <span className="mb-1 block text-xs text-slate-500 xl:hidden">Status</span>
-              <Badge className={`max-w-full border-0 ${statusClass[lead.status] || ''}`}>{label(lead.status)}</Badge>
-            </td>
-            <td className="col-start-2 row-start-4 block min-w-0 text-slate-600 [overflow-wrap:anywhere] xl:table-cell xl:px-3 xl:py-4">
-              <span className="mb-1 block text-xs text-slate-500 xl:hidden">Follow-up</span>
-              {lead.next_follow_up_at ? new Date(lead.next_follow_up_at).toLocaleDateString() : '—'}
-            </td>
-            <td className="col-span-2 row-start-5 block min-w-0 xl:table-cell xl:px-3 xl:py-4">
-              <Button asChild variant="outline" size="sm" className="h-11 w-full xl:h-9"><Link href={`/admin/leads/${lead.id}`}>Open <ExternalLink className="h-3.5 w-3.5 shrink-0" /></Link></Button>
-            </td>
-          </tr>)}
-          {!loading && leads.length === 0 && <tr className="block xl:table-row"><td colSpan={8} className="block px-5 py-12 text-center text-slate-500 xl:table-cell">No leads match these filters.</td></tr>}
-          {loading && <tr className="block xl:table-row"><td colSpan={8} className="block px-5 py-12 text-center text-slate-500 xl:table-cell">Loading leads…</td></tr>}
-        </tbody>
-      </table>
-    </section>
   </div>
 }

@@ -191,14 +191,15 @@ function quotationPdfFileName(lead: { contact_name: string; event_type: '60th-ma
 }
 
 function wrap(text: string, maxCharacters: number) {
-  const words = text.trim().split(/\s+/)
   const lines: string[] = []
-  let line = ''
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word
-    if (next.length > maxCharacters && line) { lines.push(line); line = word } else line = next
+  for (const paragraph of text.split(/\r\n|\r|\n/u)) {
+    let line = ''
+    for (const word of paragraph.trim().split(/\s+/u).filter(Boolean)) {
+      const next = line ? `${line} ${word}` : word
+      if (next.length > maxCharacters && line) { lines.push(line); line = word } else line = next
+    }
+    lines.push(line)
   }
-  if (line) lines.push(line)
   return lines
 }
 
@@ -310,7 +311,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     const serviceName = item.service_name
     const service = servicesById.get(item.celebration_service_id)
     const description = service?.show_description_in_quotation ? (item.description_override ?? service.description)?.trim() : null
-    const particularsLines = wrap(`${serviceName}${description ? ` (${description})` : ''}`, 46)
+    const particularsLines = wrap(`${serviceName}${description ? `\n${description}` : ''}`, 46)
     const rowHeight = Math.max(14, particularsLines.length * 9 + 4)
     page.drawRectangle({ x: tableLeft, y: y - rowHeight, width: tableWidth, height: rowHeight, color: index % 2 ? rgb(1, 0.99, 0.96) : rgb(1, 1, 1), borderColor: border, borderWidth: 0.5 })
     line(particularsLeft, y, particularsLeft, y - rowHeight, border)

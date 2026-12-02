@@ -55,9 +55,9 @@ export default function NewLeadPage() {
             <Field label="Event Type" required icon={UsersRound}><select required name="eventType" defaultValue="" className={inputClass}><option value="" disabled>Select event type</option><option value="60th-marriage">60th Marriage</option><option value="70th-marriage">70th Marriage</option><option value="80th-marriage">80th Marriage</option></select></Field>
             <Field label="Package Type" icon={FileText}><select name="packageType" defaultValue="" className={inputClass}><option value="">Select package type</option><option value="basic">Standard</option><option value="premium">Premium</option></select></Field>
             <Field label="Session" icon={CalendarDays}><select name="eventSession" value={eventSession} onChange={event => setEventSession(event.target.value)} className={inputClass}><option value="">Select session</option><option value="one_session">1 session</option><option value="two_sessions">2 sessions</option></select></Field>
-            <Field label="Event Date" required icon={CalendarDays}><input required name="eventDate" type="date" value={eventDate} onChange={event => setEventDate(event.target.value)} className={inputClass} /></Field>
-            {eventSession === 'two_sessions' && <Field label="Second Session Date" required icon={CalendarDays}><input required name="eventEndDate" type="date" min={eventDate || undefined} className={inputClass} /></Field>}
-            <Field label="Total Members" icon={UsersRound}><input name="totalMembers" type="number" min="1" max="10000" inputMode="numeric" placeholder="Enter number of members" className={inputClass} /></Field>
+            <Field label="Event Date" icon={CalendarDays}><input name="eventDate" type="date" value={eventDate} onChange={event => setEventDate(event.target.value)} className={inputClass} /></Field>
+            {eventSession === 'two_sessions' && <Field label="Second Session Date" icon={CalendarDays}><input name="eventEndDate" type="date" min={eventDate || undefined} className={inputClass} /></Field>}
+            <Field label="Total Members" icon={UsersRound}><input name="totalMembers" type="text" inputMode="numeric" pattern="[1-9][0-9]{0,3}|10000" maxLength={5} title="Enter a number from 1 to 10000" onChange={event => { event.currentTarget.value = event.currentTarget.value.replace(/\D/g, '') }} placeholder="Enter number of members" className={inputClass} /></Field>
           </div>
         </Panel>
         <Panel title="Lead Management" icon={ClipboardList}>

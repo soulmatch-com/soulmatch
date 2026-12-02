@@ -161,7 +161,7 @@ function compactDate(value: string | null) {
 }
 
 function eventDateRange(startDate: string | null, endDate: string | null, session: 'one_session' | 'two_sessions' | null) {
-  const start = compactDate(startDate)
+  const start = startDate ? compactDate(startDate) : 'Planning'
   return session === 'two_sessions' && endDate ? `${start} to ${compactDate(endDate)}` : start
 }
 

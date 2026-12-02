@@ -25,9 +25,6 @@ const createLeadSchema = z.object({
   status: z.enum(statuses).default('new'),
   nextFollowUpAt: z.string().datetime().optional().nullable(),
 }).superRefine((input, context) => {
-  if (input.eventSession === 'two_sessions' && !input.eventEndDate) {
-    context.addIssue({ code: 'custom', path: ['eventEndDate'], message: 'A to date is required for 2 sessions.' })
-  }
   if (input.eventDate && input.eventEndDate && input.eventEndDate <= input.eventDate) {
     context.addIssue({ code: 'custom', path: ['eventEndDate'], message: 'The to date must be after the event date.' })
   }

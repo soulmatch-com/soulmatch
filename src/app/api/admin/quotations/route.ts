@@ -19,12 +19,15 @@ function quotationNumber() {
   return `QT-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const authorization = await requireActiveAdmin()
   if ('response' in authorization) return authorization.response
   const supabase = createAdminClient()
+  const hideCompleted = request.nextUrl.searchParams.get('excludeCompletedBookings') === 'true'
+  let quotationQuery = supabase.from('quotations').select(hideCompleted ? '*, completed_booking:celebration_bookings(status), completed_additions:celebration_booking_additional_quotations(celebration_bookings!inner(status))' : '*').order('created_at', { ascending: false })
+  if (hideCompleted) quotationQuery = quotationQuery.eq('completed_booking.status', 'completed').is('completed_booking', null).eq('completed_additions.celebration_bookings.status', 'completed').is('completed_additions', null)
   const [{ data: quotations, error: quotationsError }, { data: services, error: servicesError }, { data: leads, error: leadsError }] = await Promise.all([
-    supabase.from('quotations').select('*').order('created_at', { ascending: false }),
+    quotationQuery,
     supabase.from('celebration_services').select('id, code, name, description, show_description_in_quotation, display_order, is_active').eq('is_active', true).order('display_order', { ascending: true }),
     supabase.from('leads').select('id, contact_name, mobile, email').neq('status', 'expired').order('created_at', { ascending: false }).limit(200),
   ])

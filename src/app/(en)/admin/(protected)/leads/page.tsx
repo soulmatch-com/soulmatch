@@ -27,6 +27,7 @@ export default function LeadsPage() {
   const [search, setSearch] = useState('')
   const [eventDate, setEventDate] = useState('')
   const [overdue, setOverdue] = useState(false)
+  const [includeCompleted, setIncludeCompleted] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [total, setTotal] = useState(0)
@@ -51,6 +52,7 @@ export default function LeadsPage() {
       if (search.trim()) params.set('q', search.trim())
       if (eventDate) params.set('eventDate', eventDate)
       if (overdue) params.set('followUp', 'overdue')
+      if (includeCompleted) params.set('includeCompletedBookings', 'true')
       try {
         const response = await fetch(`/api/admin/leads?${params}`, { signal: controller.signal })
         const data = await response.json()
@@ -62,9 +64,9 @@ export default function LeadsPage() {
       } finally { if (!controller.signal.aborted) setLoading(false) }
     }, 250)
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [status, source, search, eventDate, overdue, page, pageSize])
+  }, [status, source, search, eventDate, overdue, page, pageSize, includeCompleted])
 
-  const reset = () => { setSearch(''); setSource('all'); setStatus('all'); setEventDate(''); setOverdue(false); setPage(1) }
+  const reset = () => { setSearch(''); setSource('all'); setStatus('all'); setEventDate(''); setOverdue(false); setIncludeCompleted(false); setPage(1) }
   const cards = [
     { title: 'New today', value: stats?.newToday, icon: Users, iconClass: 'bg-violet-50 text-violet-600', valueClass: 'text-blue-700' },
     { title: 'Upcoming follow-ups', value: stats?.pendingFollowUps, icon: CalendarDays, iconClass: 'bg-orange-50 text-amber-700', valueClass: 'text-amber-700' },
@@ -87,6 +89,7 @@ export default function LeadsPage() {
           <label><span className="sr-only">Event date</span><input aria-label="Event date" type="date" className={inputClass} value={eventDate} onChange={event => { setEventDate(event.target.value); setPage(1) }} /></label>
           <Button variant="outline" className="h-11 border-violet-200 text-violet-800" onClick={reset}><RotateCcw className="mr-2 size-4" />Reset</Button>
         </div>
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={includeCompleted} onChange={event => { setIncludeCompleted(event.target.checked); setPage(1) }} />Include leads for completed bookings</label>
         {overdue && <div className="flex items-center gap-3 text-sm text-rose-700">Showing overdue follow-ups <button className="underline" onClick={() => { setOverdue(false); setPage(1) }}>Clear filter</button></div>}
         <section aria-label="Leads list" className="overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
           <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b border-violet-100 bg-violet-50/70 text-xs uppercase text-violet-800"><tr>{['Lead', 'Event', 'Event date', 'Session / Members', 'Source', 'Status', 'Follow-up', 'Actions'].map(column => <th key={column} scope="col" className="px-4 py-3 font-semibold">{column}</th>)}</tr></thead>

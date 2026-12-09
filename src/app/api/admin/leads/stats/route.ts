@@ -13,7 +13,7 @@ export async function GET() {
   if (expiryError) return NextResponse.json({ error: 'Unable to update lead status' }, { status: 500 })
   const now = new Date().toISOString()
   const [newToday, pendingFollowUps, overdueFollowUps, confirmed, active] = await Promise.all([
-    supabase.from('leads').select('*', { count: 'exact', head: true }).gte('created_at', startOfToday.toISOString()).lt('created_at', endOfToday.toISOString()),
+    supabase.from('leads').select('*', { count: 'exact', head: true }).neq('status', 'expired').gte('created_at', startOfToday.toISOString()).lt('created_at', endOfToday.toISOString()),
     supabase.from('leads').select('*', { count: 'exact', head: true }).not('next_follow_up_at', 'is', null).gte('next_follow_up_at', now).in('status', ['new', 'contacted', 'follow_up', 'qualified']),
     supabase.from('leads').select('*', { count: 'exact', head: true }).not('next_follow_up_at', 'is', null).lt('next_follow_up_at', now).in('status', ['new', 'contacted', 'follow_up', 'qualified']),
     supabase.from('leads').select('*', { count: 'exact', head: true }).eq('status', 'confirmed'),

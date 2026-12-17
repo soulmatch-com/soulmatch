@@ -24,8 +24,9 @@ export async function GET(request: NextRequest) {
   if ('response' in authorization) return authorization.response
   const supabase = createAdminClient()
   const hideCompleted = request.nextUrl.searchParams.get('excludeCompletedBookings') === 'true'
-  let quotationQuery = supabase.from('quotations').select(hideCompleted ? '*, completed_booking:celebration_bookings(status), completed_additions:celebration_booking_additional_quotations(celebration_bookings!inner(status))' : '*').order('created_at', { ascending: false })
-  if (hideCompleted) quotationQuery = quotationQuery.eq('completed_booking.status', 'completed').is('completed_booking', null).eq('completed_additions.celebration_bookings.status', 'completed').is('completed_additions', null)
+  const quotationQuery = hideCompleted
+    ? supabase.from('quotations').select('*, completed_booking:celebration_bookings(status), completed_additions:celebration_booking_additional_quotations(celebration_bookings!inner(status))').eq('completed_booking.status', 'completed').is('completed_booking', null).eq('completed_additions.celebration_bookings.status', 'completed').is('completed_additions', null).order('created_at', { ascending: false })
+    : supabase.from('quotations').select('*').order('created_at', { ascending: false })
   const [{ data: quotations, error: quotationsError }, { data: services, error: servicesError }, { data: leads, error: leadsError }] = await Promise.all([
     quotationQuery,
     supabase.from('celebration_services').select('id, code, name, description, show_description_in_quotation, display_order, is_active').eq('is_active', true).order('display_order', { ascending: true }),

@@ -27,9 +27,11 @@ export function QuotationList() {
   const [links, setLinks] = useState<LinkRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [includeCompleted, setIncludeCompleted] = useState(false)
 
   useEffect(() => {
-    fetch('/api/admin/quotations')
+    setLoading(true)
+    fetch(`/api/admin/quotations${includeCompleted ? '' : '?excludeCompletedBookings=true'}`)
       .then(async response => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.error)
@@ -39,7 +41,7 @@ export function QuotationList() {
       })
       .catch(() => setError('Unable to load quotations.'))
       .finally(() => setLoading(false))
-  }, [])
+  }, [includeCompleted])
 
   const leadNames = useMemo(() => new Map(leads.map(lead => [lead.id, lead.contact_name])), [leads])
 
@@ -49,6 +51,7 @@ export function QuotationList() {
         <div className="min-w-0">
           <h2 className="font-semibold">All quotations</h2>
           <p className="mt-1 text-sm text-slate-600">Open a quotation to review permitted lifecycle actions.</p>
+          <label className="mt-3 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={includeCompleted} onChange={event => setIncludeCompleted(event.target.checked)} />Include quotations for completed bookings</label>
         </div>
         <Button asChild className="h-11 w-full shrink-0 sm:w-auto xl:h-9">
           <Link href="/admin/quotations/new"><Plus className="mr-2 h-4 w-4" />Create quotation</Link>

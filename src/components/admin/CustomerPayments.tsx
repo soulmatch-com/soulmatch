@@ -104,7 +104,7 @@ export function CustomerPayments({bookingId,initialAction=false}:{bookingId:stri
   </div>
   {!mode&&(error||loadError)&&<div role="alert" className="mt-3 text-sm text-rose-700">{error||loadError?.message} <button type="button" className="font-semibold underline" onClick={()=>void load().then(()=>setError('')).catch(()=>{})}>Retry loading</button></div>}
   {summary ? <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 xl:grid-cols-4">
-   {[['Booking Total',summary.booking_total],['Gross Received',summary.gross_received],['Refunded',summary.total_refunded],['Reversed',summary.total_reversed],['Net Received',summary.net_received],['Outstanding',summary.outstanding_balance]].map(([l,v])=><div key={String(l)}><dt className="text-slate-500">{l}</dt><dd className="font-medium">{money.format(Number(v))}</dd></div>)}
+   {[['Booking Total',summary.booking_total],['Gross Received',summary.gross_received],['Refunded',summary.total_refunded],['Reversed',summary.total_reversed],['Net Received',summary.net_received],[Number(summary.outstanding_balance) < 0 ? 'Overpayment' : 'Outstanding',Math.abs(Number(summary.outstanding_balance))]].map(([l,v])=><div key={String(l)}><dt className="text-slate-500">{l}</dt><dd className="font-medium">{money.format(Number(v))}</dd></div>)}
    <div><dt className="text-slate-500">Payment Status</dt><dd className="font-medium capitalize">{label(summary.payment_status)}</dd></div>
   </dl> : <p className="mt-3 text-sm">Loading Payment Summary…</p>}
   <div className="mt-5">

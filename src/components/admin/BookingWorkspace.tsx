@@ -113,7 +113,7 @@ export function BookingWorkspace({ id }: { id: string }) {
                 <dl className={styles.metricGrid}>{[
                   { label: 'Booking Total', value: total, icon: Landmark, tone: 'violet' },
                   { label: 'Net Received', value: received, icon: ArrowDown, tone: 'green' },
-                  { label: 'Outstanding', value: summary.outstanding_balance, icon: ArrowUpCircle, tone: 'red' },
+                  { label: Number(summary.outstanding_balance) < 0 ? 'Overpayment' : 'Outstanding', value: Math.abs(Number(summary.outstanding_balance)), icon: ArrowUpCircle, tone: 'red' },
                   { label: 'Expenses Recorded', value: expenses.data.summary.expenses_recorded, icon: ReceiptText, tone: 'blue' },
                 ].map(metric => <div key={metric.label} className={styles.metric} data-tone={metric.tone}><span className={styles.icon}><metric.icon aria-hidden="true" /></span><div><dt>{metric.label}</dt><dd className={metric.label === 'Outstanding' && Number(metric.value) > 0 ? 'text-rose-700' : ''}>{bookingMoney(metric.value)}</dd></div></div>)}</dl>
                 <div className="mt-5 border-t border-violet-100 pt-4"><h3 className="text-sm font-semibold">Payment Collection</h3><div className="my-2 flex flex-wrap justify-between gap-2 text-xs"><span>{Math.round(percentage)}% collected</span><span>{bookingMoney(received)} / {bookingMoney(total)}</span></div><BookingProgress value={percentage} label="Booking payment collection" /></div>

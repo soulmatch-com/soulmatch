@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 
 type Lead = { id: string; source: string; status: string; contact_name: string; mobile: string | null; email: string | null; event_type: string | null; event_date: string | null; event_session: string | null; total_members: number | null; next_follow_up_at: string | null }
 type LeadStats = { newToday: number; pendingFollowUps: number; overdueFollowUps: number; confirmed: number; active: number }
+type Insight = 'active' | 'newToday' | 'upcoming' | 'overdue' | 'confirmed'
 const statuses = ['all', 'new', 'contacted', 'follow_up', 'qualified', 'confirmed', 'completed', 'lost', 'expired']
 const sources = ['all', 'website', 'instagram', 'whatsapp', 'call', 'referral', 'other']
 const label = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
@@ -27,6 +28,8 @@ export default function LeadsPage() {
   const [search, setSearch] = useState('')
   const [eventDate, setEventDate] = useState('')
   const [overdue, setOverdue] = useState(false)
+  const [insight, setInsight] = useState<Insight | null>(null)
+  const [includeCompleted, setIncludeCompleted] = useState(false)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [total, setTotal] = useState(0)
@@ -51,6 +54,9 @@ export default function LeadsPage() {
       if (search.trim()) params.set('q', search.trim())
       if (eventDate) params.set('eventDate', eventDate)
       if (overdue) params.set('followUp', 'overdue')
+      if (insight === 'upcoming') params.set('followUp', 'upcoming')
+      if (insight === 'newToday') params.set('created', 'today')
+      if (includeCompleted) params.set('includeCompletedBookings', 'true')
       try {
         const response = await fetch(`/api/admin/leads?${params}`, { signal: controller.signal })
         const data = await response.json()
@@ -62,9 +68,13 @@ export default function LeadsPage() {
       } finally { if (!controller.signal.aborted) setLoading(false) }
     }, 250)
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [status, source, search, eventDate, overdue, page, pageSize])
+  }, [status, source, search, eventDate, overdue, page, pageSize, includeCompleted, insight])
 
-  const reset = () => { setSearch(''); setSource('all'); setStatus('all'); setEventDate(''); setOverdue(false); setPage(1) }
+  const reset = () => { setSearch(''); setSource('all'); setStatus('all'); setEventDate(''); setOverdue(false); setInsight(null); setIncludeCompleted(false); setPage(1) }
+  const selectInsight = (selected: Insight) => {
+    setSearch(''); setSource('all'); setEventDate(''); setStatus(selected === 'confirmed' ? 'confirmed' : 'all')
+    setOverdue(selected === 'overdue'); setIncludeCompleted(true); setInsight(selected); setPage(1)
+  }
   const cards = [
     { title: 'New today', value: stats?.newToday, icon: Users, iconClass: 'bg-violet-50 text-violet-600', valueClass: 'text-blue-700' },
     { title: 'Upcoming follow-ups', value: stats?.pendingFollowUps, icon: CalendarDays, iconClass: 'bg-orange-50 text-amber-700', valueClass: 'text-amber-700' },
@@ -82,12 +92,13 @@ export default function LeadsPage() {
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ title, value, icon: Icon, iconClass, valueClass }) => <div key={title} className="flex min-w-0 items-center gap-3 rounded-xl border border-violet-100 bg-white p-4 shadow-sm"><span className={`rounded-xl p-3 ${iconClass}`}><Icon className="size-6" /></span><div className="min-w-0"><p className="text-sm text-slate-600">{title}</p><p className={`mt-1 text-2xl font-bold ${valueClass}`}>{value ?? '—'}</p></div></div>)}</div>
         <div className="grid gap-3 rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_160px_160px_160px_auto]">
           <label className="relative"><span className="sr-only">Search leads</span><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-violet-500" /><input className={`${inputClass} pl-9`} value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Search name, mobile or email" /></label>
-          <select aria-label="Lead status" className={inputClass} value={status} onChange={event => { setStatus(event.target.value); setOverdue(false); setPage(1) }}>{statuses.map(item => <option key={item} value={item}>{item === 'all' ? 'All active leads' : label(item)}</option>)}</select>
+          <select aria-label="Lead status" className={inputClass} value={status} onChange={event => { setStatus(event.target.value); setOverdue(false); setInsight(null); setPage(1) }}>{statuses.map(item => <option key={item} value={item}>{item === 'all' ? 'All active leads' : label(item)}</option>)}</select>
           <select aria-label="Lead source" className={inputClass} value={source} onChange={event => { setSource(event.target.value); setPage(1) }}>{sources.map(item => <option key={item} value={item}>{item === 'all' ? 'All sources' : label(item)}</option>)}</select>
           <label><span className="sr-only">Event date</span><input aria-label="Event date" type="date" className={inputClass} value={eventDate} onChange={event => { setEventDate(event.target.value); setPage(1) }} /></label>
           <Button variant="outline" className="h-11 border-violet-200 text-violet-800" onClick={reset}><RotateCcw className="mr-2 size-4" />Reset</Button>
         </div>
-        {overdue && <div className="flex items-center gap-3 text-sm text-rose-700">Showing overdue follow-ups <button className="underline" onClick={() => { setOverdue(false); setPage(1) }}>Clear filter</button></div>}
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={includeCompleted} onChange={event => { setIncludeCompleted(event.target.checked); setPage(1) }} />Include leads for completed bookings</label>
+        {insight && <div className="flex items-center gap-3 text-sm text-violet-800">Showing {({ active: 'total active leads', newToday: 'leads added today', upcoming: 'upcoming follow-ups', overdue: 'overdue follow-ups', confirmed: 'confirmed leads' } as const)[insight]} <button className="underline" onClick={reset}>Clear filter</button></div>}
         <section aria-label="Leads list" className="overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
           <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b border-violet-100 bg-violet-50/70 text-xs uppercase text-violet-800"><tr>{['Lead', 'Event', 'Event date', 'Session / Members', 'Source', 'Status', 'Follow-up', 'Actions'].map(column => <th key={column} scope="col" className="px-4 py-3 font-semibold">{column}</th>)}</tr></thead>
             <tbody className="divide-y divide-violet-100">{!loading && !error && leads.map(lead => {
@@ -97,8 +108,8 @@ export default function LeadsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-violet-100 px-4 py-4 text-sm text-slate-600"><p>Showing {total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} of {total} leads</p><div className="flex items-center gap-2"><label htmlFor="lead-page-size">Rows per page:</label><select id="lead-page-size" className="h-9 rounded-md border border-violet-100 bg-white px-2" value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1) }}>{[5, 10, 25, 50].map(size => <option key={size}>{size}</option>)}</select><button aria-label="Previous page" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)} className="ml-2 rounded-md border border-violet-100 p-2 disabled:opacity-40"><ChevronLeft className="size-4" /></button><span className="px-2">{page} / {totalPages}</span><button aria-label="Next page" disabled={page >= totalPages || loading} onClick={() => setPage(page + 1)} className="rounded-md border border-violet-100 p-2 disabled:opacity-40"><ChevronRight className="size-4" /></button></div></div>
         </section>
       </div>
-      <aside className="grid content-start gap-5 sm:grid-cols-2 2xl:grid-cols-1"><section className="rounded-xl border border-violet-100 bg-white p-4 shadow-sm"><div className="flex items-start gap-3 border-b border-violet-100 pb-4"><BarChart3 className="mt-1 size-6 text-violet-700" /><div><h2 className="font-bold text-slate-900">Quick Insights</h2><p className="text-sm text-slate-500">Lead pipeline at a glance.</p></div></div><div className="divide-y divide-violet-100">{[{ title: 'Total active leads', value: stats?.active, icon: Users }, { title: 'New today', value: stats?.newToday, icon: Sparkles }, { title: 'Upcoming follow-ups', value: stats?.pendingFollowUps, icon: CalendarDays }, { title: 'Overdue', value: stats?.overdueFollowUps, icon: CircleAlert }, { title: 'Confirmed', value: stats?.confirmed, icon: CheckCircle2 }].map(({ title, value, icon: Icon }) => <div key={title} className="flex items-center gap-3 py-3 text-sm"><span className="rounded-lg bg-violet-50 p-2 text-violet-700"><Icon className="size-4" /></span><span className="flex-1">{title}</span><strong className="text-violet-800">{value ?? '—'}</strong></div>)}</div></section>
-        <section className="rounded-xl border border-violet-100 bg-white p-4 shadow-sm"><div className="flex gap-3"><span className="h-fit rounded-xl bg-violet-50 p-3 text-violet-700"><Bell className="size-5" /></span><div><h2 className="font-bold text-slate-900">Follow-up Reminder</h2><p className="mt-1 text-sm text-slate-600">{stats ? `${stats.overdueFollowUps} leads are overdue for follow-up.` : 'Overdue follow-ups appear here.'}</p></div></div><button onClick={() => { setStatus('all'); setSource('all'); setSearch(''); setEventDate(''); setOverdue(true); setPage(1) }} className="mt-4 flex w-full items-center justify-between rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100">View Overdue Leads <ArrowRight className="size-4" /></button></section></aside>
+      <aside className="grid content-start gap-5 sm:grid-cols-2 2xl:grid-cols-1"><section className="rounded-xl border border-violet-100 bg-white p-4 shadow-sm"><div className="flex items-start gap-3 border-b border-violet-100 pb-4"><BarChart3 className="mt-1 size-6 text-violet-700" /><div><h2 className="font-bold text-slate-900">Quick Insights</h2><p className="text-sm text-slate-500">Lead pipeline at a glance.</p></div></div><div className="divide-y divide-violet-100">{([{ title: 'Total active leads', value: stats?.active, icon: Users, filter: 'active' }, { title: 'New today', value: stats?.newToday, icon: Sparkles, filter: 'newToday' }, { title: 'Upcoming follow-ups', value: stats?.pendingFollowUps, icon: CalendarDays, filter: 'upcoming' }, { title: 'Overdue', value: stats?.overdueFollowUps, icon: CircleAlert, filter: 'overdue' }, { title: 'Confirmed', value: stats?.confirmed, icon: CheckCircle2, filter: 'confirmed' }] as const).map(({ title, value, icon: Icon, filter }) => <button type="button" key={title} onClick={() => selectInsight(filter)} aria-pressed={insight === filter} className="flex w-full cursor-pointer items-center gap-3 py-3 text-left text-sm hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600"><span className="rounded-lg bg-violet-50 p-2 text-violet-700"><Icon className="size-4" /></span><span className="flex-1">{title}</span><strong className="text-violet-800">{value ?? '?'}</strong></button>)}</div></section>
+        <section className="rounded-xl border border-violet-100 bg-white p-4 shadow-sm"><div className="flex gap-3"><span className="h-fit rounded-xl bg-violet-50 p-3 text-violet-700"><Bell className="size-5" /></span><div><h2 className="font-bold text-slate-900">Follow-up Reminder</h2><p className="mt-1 text-sm text-slate-600">{stats ? `${stats.overdueFollowUps} leads are overdue for follow-up.` : 'Overdue follow-ups appear here.'}</p></div></div><button onClick={() => selectInsight('overdue')} className="mt-4 flex w-full items-center justify-between rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100">View Overdue Leads <ArrowRight className="size-4" /></button></section></aside>
     </div>
   </div>
 }

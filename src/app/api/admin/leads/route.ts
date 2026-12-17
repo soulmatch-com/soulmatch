@@ -48,13 +48,20 @@ export async function GET(request: NextRequest) {
     console.error('Unable to expire past-event leads', { code: expiryError.code, message: expiryError.message })
   }
 
-  let leadsQuery = supabase.from('leads').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: false }).range((page - 1) * pageSize, page * pageSize - 1)
+  const includeCompletedBookings = params.get('includeCompletedBookings') === 'true'
+  let leadsQuery = supabase.from('leads').select(includeCompletedBookings ? '*' : '*, completed_booking_links:celebration_booking_leads(celebration_bookings!inner(status))', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: false }).range((page - 1) * pageSize, page * pageSize - 1)
+  if (!includeCompletedBookings) leadsQuery = leadsQuery.eq('completed_booking_links.celebration_bookings.status', 'completed').is('completed_booking_links', null)
   if (status === 'expired') leadsQuery = leadsQuery.eq('status', 'expired')
   else leadsQuery = leadsQuery.neq('status', 'expired')
   if (statuses.includes(status as (typeof statuses)[number]) && status !== 'expired') leadsQuery = leadsQuery.eq('status', status)
   if (sources.includes(source as (typeof sources)[number])) leadsQuery = leadsQuery.eq('source', source)
   if (eventDate && /^\d{4}-\d{2}-\d{2}$/.test(eventDate)) leadsQuery = leadsQuery.eq('event_date', eventDate)
   if (params.get('followUp') === 'overdue') leadsQuery = leadsQuery.in('status', expirableLeadStatuses).lt('next_follow_up_at', new Date().toISOString())
+  if (params.get('followUp') === 'upcoming') leadsQuery = leadsQuery.in('status', expirableLeadStatuses).gte('next_follow_up_at', new Date().toISOString())
+  if (params.get('created') === 'today') {
+    const start = new Date(`${indiaToday()}T00:00:00+05:30`)
+    leadsQuery = leadsQuery.gte('created_at', start.toISOString()).lt('created_at', new Date(start.getTime() + 86400000).toISOString())
+  }
   if (query) {
     const safeQuery = query.replace(/[,().]/g, ' ')
     leadsQuery = leadsQuery.or(`contact_name.ilike.%${safeQuery}%,mobile.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%`)

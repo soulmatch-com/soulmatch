@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { Plus, UsersRound, Store, CircleCheck, CirclePause, Tag, Search, Phone, ChevronDown } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,16 +37,16 @@ const blank = {
   internalNotes: "",
   isActive: true,
 };
-const vendorsPerPage = 10;
 export function VendorDirectory() {
   const [vendors, setVendors] = useState<Vendor[]>([]),
     [all, setAll] = useState<Vendor[]>([]),
     [search, setSearch] = useState(""),
-    [active, setActive] = useState("true"),
+    [active, setActive] = useState(""),
     [category, setCategory] = useState(""),
     [contactPerson, setContactPerson] = useState(""),
     [mobile, setMobile] = useState(""),
     [page, setPage] = useState(1),
+    [vendorsPerPage, setVendorsPerPage] = useState(5),
     [edit, setEdit] = useState<(typeof blank & { id?: string }) | null>(null),
     [error, setError] = useState(""),
     [saving, setSaving] = useState(false);
@@ -55,11 +57,10 @@ export function VendorDirectory() {
       data = await response.json();
     if (!response.ok) throw Error(data.error);
     setVendors(data.vendors);
-    if (!all.length)
-      setAll(
-        (await fetch("/api/admin/vendors?active=").then((x) => x.json()))
-          .vendors || [],
-      );
+    const allResponse = await fetch("/api/admin/vendors?active=");
+    const allData = await allResponse.json();
+    if (!allResponse.ok) throw Error(allData.error);
+    setAll(allData.vendors || []);
   };
   useEffect(() => {
     void load().catch((e) => setError(e.message));
@@ -143,7 +144,6 @@ export function VendorDirectory() {
         return;
       }
       setEdit(null);
-      setAll([]);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to save vendor");
@@ -152,22 +152,37 @@ export function VendorDirectory() {
     }
   };
   return (
-    <section className="rounded-xl border bg-white p-5">
-      <div className="flex justify-between">
-        <h1 className="text-2xl font-bold">Vendors</h1>
+    <section className="space-y-6 text-[#17103e]">
+      <nav aria-label="Breadcrumb" className="text-sm text-slate-500"><Link href="/admin" className="hover:text-purple-800">Admin</Link> <span className="mx-2 text-purple-300">›</span> Commercial <span className="mx-2 text-purple-300">›</span> <span className="font-semibold text-[#17103e]">Vendors</span></nav>
+      <div className="flex items-center gap-4">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-purple-100 text-purple-700"><UsersRound className="size-7" /></span>
+        <div><h1 className="text-3xl font-bold tracking-tight">Vendors</h1><p className="mt-1 text-sm text-slate-600">Manage vendors, their contact details, and services.</p></div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: "Total Vendors", value: all.length, icon: UsersRound, color: "bg-purple-100 text-purple-700" },
+          { label: "Active", value: all.filter((vendor) => vendor.is_active).length, icon: CircleCheck, color: "bg-green-100 text-green-700" },
+          { label: "Inactive", value: all.filter((vendor) => !vendor.is_active).length, icon: CirclePause, color: "bg-orange-100 text-orange-600" },
+          { label: "Categories", value: categories.length, icon: Tag, color: "bg-purple-100 text-purple-700" },
+        ].map(({ label, value, icon: Icon, color }) => <div key={label} className="flex items-center gap-4 rounded-2xl border border-purple-100 bg-white p-4 shadow-sm"><span className={`flex size-14 shrink-0 items-center justify-center rounded-xl ${color}`}><Icon className="size-7" /></span><div><p className="text-sm font-medium">{label}</p><p className="mt-1 text-3xl font-bold">{value}</p></div></div>)}
+      </div>
+      <div className="overflow-hidden rounded-2xl border border-purple-100 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-4 px-5 pt-6 sm:px-6">
+        <h2 className="flex items-center gap-3 text-xl font-bold"><span className="flex size-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700"><UsersRound className="size-6" /></span>Vendor List</h2>
         <Button
+          className="min-h-11 rounded-lg bg-purple-800 px-5 font-semibold text-white hover:bg-purple-900"
           onClick={() => {
             setError("");
             setEdit({ ...blank });
           }}
         >
-          Add Vendor
+          <Plus className="size-5" aria-hidden="true" /> Add Vendor
         </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
-      <div className="mt-5 grid gap-3 rounded-lg border bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-5">
+      {error && !edit && <p role="alert" className="mx-6 mt-4 text-sm text-red-700">{error}</p>}
+      <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-5 sm:px-6">
         <div className="space-y-1.5">
-          <Label htmlFor="vendor-filter-name">Vendor Name</Label>
+          <Label htmlFor="vendor-filter-name" className="flex items-center gap-2"><Search className="size-4 text-purple-500" /> Vendor Name</Label>
           <Input id="vendor-filter-name" aria-label="Search vendors" value={search} onChange={(e) => updateFilters(() => setSearch(e.target.value))} placeholder="Filter by name" />
         </div>
         <div className="space-y-1.5">
@@ -194,27 +209,27 @@ export function VendorDirectory() {
           </select>
         </div>
       </div>
-      <div className="mt-4 overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-slate-50 text-slate-700">
+            <thead className="border-y border-purple-100 bg-[#f8f5fc] text-[#17103e]">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">Vendor Name</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Category</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Contact Person</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Mobile Number</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Status</th>
-                <th scope="col" className="px-4 py-3 font-semibold"><span className="sr-only">Actions</span></th>
+                <th scope="col" className="px-4 py-3 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-purple-100">
               {visibleVendors.length ? visibleVendors.map((x) => (
-                <tr key={x.id}>
-                  <td className="px-4 py-3 font-medium text-slate-900">{x.vendor_name}</td>
-                  <td className="px-4 py-3">{x.category}</td>
+                <tr key={x.id} className="hover:bg-purple-50/40">
+                  <td className="px-4 py-3 font-semibold text-[#17103e]"><span className="flex items-center gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-700"><UsersRound className="size-5" /></span>{x.vendor_name}</span></td>
+                  <td className="px-4 py-3"><span className="inline-block rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-800">{x.category}</span></td>
                   <td className="px-4 py-3">{x.contact_person || "—"}</td>
-                  <td className="px-4 py-3">{x.mobile || "—"}</td>
+                  <td className="px-4 py-3">{x.mobile ? <span className="flex items-center gap-2 whitespace-nowrap"><Phone className="size-4 text-purple-400" />{x.mobile}</span> : "—"}</td>
                   <td className="px-4 py-3">
-                    <span className={x.is_active ? "font-medium text-emerald-700" : "font-medium text-slate-600"}>{x.is_active ? "Active" : "Inactive"}</span>
+                    <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${x.is_active ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700"}`}>{x.is_active ? <CircleCheck className="size-3.5" /> : <CirclePause className="size-3.5" />}{x.is_active ? "Active" : "Inactive"}</span>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-2">
@@ -256,68 +271,73 @@ export function VendorDirectory() {
               )}
             </tbody>
           </table>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-purple-100 px-4 py-4 text-sm text-slate-600">
             <span>
               {vendors.length ? <>
               Showing {(currentPage - 1) * vendorsPerPage + 1}–{Math.min(currentPage * vendorsPerPage, vendors.length)} of {vendors.length} vendors
               </> : "No vendors found"}
             </span>
             {vendors.length > 0 && <div className="flex items-center gap-2">
+              <label htmlFor="vendor-page-size">Rows per page:</label><select id="vendor-page-size" className="h-9 rounded-md border border-purple-200 bg-white px-2" value={vendorsPerPage} onChange={(e) => { setVendorsPerPage(Number(e.target.value)); setPage(1); }}><option value={5}>5</option><option value={10}>10</option><option value={25}>25</option></select>
               <Button size="sm" variant="outline" disabled={currentPage === 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</Button>
               <span aria-live="polite">Page {currentPage} of {totalPages}</span>
               <Button size="sm" variant="outline" disabled={currentPage === totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>Next</Button>
             </div>}
           </div>
         </div>
+      </div>
       <Dialog open={!!edit} onOpenChange={(open) => !open && setEdit(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{edit?.id ? "Edit Vendor" : "Add Vendor"}</DialogTitle>
-            <DialogDescription>
-              Add the vendor&apos;s core contact details. Fields marked required
-              are needed to save the vendor.
-            </DialogDescription>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-0 overflow-y-auto rounded-2xl border-purple-100 bg-white p-0 text-[#17103e] shadow-xl sm:max-w-[584px]" overlayClassName="bg-[#21123f]/30">
+          <DialogHeader className="px-6 pb-5 pt-6 pr-12 text-left">
+            <div className="flex items-start gap-3">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-700"><Store className="size-6" /></span>
+              <div className="space-y-2 pt-1">
+                <DialogTitle className="text-xl font-bold text-[#17103e]">{edit?.id ? "Edit Vendor" : "Add Vendor"}</DialogTitle>
+                <DialogDescription className="text-sm leading-5 text-slate-600">{edit?.id ? "Update the vendor’s contact details and services." : "Add the vendor’s core contact details. Fields marked required are needed to save the vendor."}</DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
           {edit && (
-            <>
-              {error && <p role="alert">{error}</p>}
+            <div className="space-y-4 px-6">
+              {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="vendor-name">Vendor Name *</Label>
-                  <Input id="vendor-name" aria-label="vendorName" autoComplete="organization" required value={edit.vendorName} onChange={(e) => setEdit({ ...edit, vendorName: e.target.value })} />
+                  <Label htmlFor="vendor-name" className="font-semibold text-[#17103e]">Vendor Name <span className="text-purple-800">*</span></Label>
+                  <Input id="vendor-name" className="h-11 rounded-lg border-purple-200 focus-visible:ring-purple-600" aria-label="vendorName" placeholder="Enter vendor name" autoComplete="organization" required value={edit.vendorName} onChange={(e) => setEdit({ ...edit, vendorName: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="vendor-category">Category *</Label>
-                  <Input id="vendor-category" aria-label="category" required value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} />
+                  <Label htmlFor="vendor-category" className="font-semibold text-[#17103e]">Category <span className="text-purple-800">*</span></Label>
+                  <div className="relative"><Input id="vendor-category" className="h-10 rounded-lg border-purple-200 pr-9 focus-visible:ring-purple-600" aria-label="category" placeholder="Select or enter category" list="vendor-categories" required value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })} /><ChevronDown className="pointer-events-none absolute right-3 top-3 size-4 text-[#17103e]" aria-hidden="true" /></div>
+                  <datalist id="vendor-categories">{categories.map((item) => <option key={item} value={item} />)}</datalist>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="vendor-contact">Contact Person</Label>
-                  <Input id="vendor-contact" aria-label="contactPerson" autoComplete="name" value={edit.contactPerson} onChange={(e) => setEdit({ ...edit, contactPerson: e.target.value })} />
+                  <Label htmlFor="vendor-contact" className="font-semibold text-[#17103e]">Contact Person</Label>
+                  <Input id="vendor-contact" className="h-11 rounded-lg border-purple-200 focus-visible:ring-purple-600" aria-label="contactPerson" placeholder="Enter contact person" autoComplete="name" value={edit.contactPerson} onChange={(e) => setEdit({ ...edit, contactPerson: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="vendor-mobile">Mobile Number</Label>
-                  <Input id="vendor-mobile" aria-label="mobile" autoComplete="tel" inputMode="tel" value={edit.mobile} onChange={(e) => setEdit({ ...edit, mobile: e.target.value })} />
+                  <Label htmlFor="vendor-mobile" className="font-semibold text-[#17103e]">Mobile Number</Label>
+                  <Input id="vendor-mobile" className="h-11 rounded-lg border-purple-200 focus-visible:ring-purple-600" aria-label="mobile" placeholder="Enter mobile number" autoComplete="tel" inputMode="tel" value={edit.mobile} onChange={(e) => setEdit({ ...edit, mobile: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="vendor-email">Email Address</Label>
-                  <Input id="vendor-email" aria-label="email" autoComplete="email" type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />
+                  <Label htmlFor="vendor-email" className="font-semibold text-[#17103e]">Email Address</Label>
+                  <Input id="vendor-email" className="h-11 rounded-lg border-purple-200 focus-visible:ring-purple-600" aria-label="email" placeholder="Enter email address" autoComplete="email" type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="vendor-location">Location</Label>
-                  <Input id="vendor-location" aria-label="location" autoComplete="address-level2" value={edit.location} onChange={(e) => setEdit({ ...edit, location: e.target.value })} />
+                  <Label htmlFor="vendor-location" className="font-semibold text-[#17103e]">Location</Label>
+                  <Input id="vendor-location" className="h-11 rounded-lg border-purple-200 focus-visible:ring-purple-600" aria-label="location" placeholder="Enter location" autoComplete="address-level2" value={edit.location} onChange={(e) => setEdit({ ...edit, location: e.target.value })} />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="vendor-description">Service Description</Label>
-                <Textarea id="vendor-description" aria-label="description" placeholder="Services offered, availability, or other customer-facing details" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
+                <Label htmlFor="vendor-description" className="font-semibold text-[#17103e]">Service Description</Label>
+                <Textarea id="vendor-description" className="min-h-24 rounded-lg border-purple-200 focus-visible:ring-purple-600" aria-label="description" placeholder="Services offered, availability, or other customer-facing details" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="vendor-notes">Internal Notes</Label>
-                <Textarea id="vendor-notes" aria-label="internal notes" placeholder="Private operational notes (not shown to customers)" value={edit.internalNotes} onChange={(e) => setEdit({ ...edit, internalNotes: e.target.value })} />
+                <Label htmlFor="vendor-notes" className="font-semibold text-[#17103e]">Internal Notes</Label>
+                <Textarea id="vendor-notes" className="min-h-24 rounded-lg border-purple-200 focus-visible:ring-purple-600" aria-label="internal notes" placeholder="Private operational notes (not shown to customers)" value={edit.internalNotes} onChange={(e) => setEdit({ ...edit, internalNotes: e.target.value })} />
               </div>
               <label className="flex items-center gap-2 text-sm font-medium">
                 <Input
-                  className="h-4 w-4"
+                  className="h-4 w-4 accent-purple-700"
                   type="checkbox"
                   checked={edit.isActive}
                   onChange={(e) =>
@@ -326,10 +346,10 @@ export function VendorDirectory() {
                 />
                 Active
               </label>
-              <Button disabled={saving} onClick={() => void save()}>
-                {saving ? "Saving…" : "Save"}
-              </Button>
-            </>
+              <div className="-mx-6 flex items-center justify-between gap-3 border-t border-purple-100 px-6 py-4"><Button className="h-10 rounded-lg border-purple-200 px-6" variant="outline" disabled={saving} onClick={() => setEdit(null)}>Cancel</Button><Button className="h-10 rounded-lg bg-purple-800 px-7 font-semibold text-white hover:bg-purple-900" disabled={saving} onClick={() => void save()}>
+                {saving ? "Saving…" : "Save Vendor"}
+              </Button></div>
+            </div>
           )}
         </DialogContent>
       </Dialog>

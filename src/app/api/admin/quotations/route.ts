@@ -30,15 +30,17 @@ export async function GET(request: NextRequest) {
   const [{ data: quotations, error: quotationsError }, { data: services, error: servicesError }, { data: leads, error: leadsError }] = await Promise.all([
     quotationQuery,
     supabase.from('celebration_services').select('id, code, name, description, show_description_in_quotation, display_order, is_active').eq('is_active', true).order('display_order', { ascending: true }),
-    supabase.from('leads').select('id, contact_name, mobile, email').neq('status', 'expired').order('created_at', { ascending: false }).limit(200),
+    supabase.from('leads').select('id, contact_name, mobile, email, source').neq('status', 'expired').order('created_at', { ascending: false }).limit(200),
   ])
   if (quotationsError || servicesError || leadsError) return NextResponse.json({ error: 'Unable to load quotations' }, { status: 500 })
   const quotationIds = (quotations ?? []).map((quotation) => quotation.id)
-  const [itemsResult, linksResult] = quotationIds.length ? await Promise.all([
+  const [itemsResult, linksResult, bookingsResult, additionsResult] = quotationIds.length ? await Promise.all([
     supabase.from('quotation_items').select('*').in('quotation_id', quotationIds).order('item_order', { ascending: true }),
     supabase.from('quotation_leads').select('quotation_id, lead_id').in('quotation_id', quotationIds),
-  ]) : [{ data: [], error: null }, { data: [], error: null }]
-  if (itemsResult.error || linksResult.error) return NextResponse.json({ error: 'Unable to load quotation details' }, { status: 500 })
+    supabase.from('celebration_bookings').select('quotation_id').in('quotation_id', quotationIds),
+    supabase.from('celebration_booking_additional_quotations').select('quotation_id').in('quotation_id', quotationIds),
+  ]) : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }, { data: [], error: null }]
+  if (itemsResult.error || linksResult.error || bookingsResult.error || additionsResult.error) return NextResponse.json({ error: 'Unable to load quotation details' }, { status: 500 })
   // Existing quotations can reference inactive services or leads older than the
   // selector's recent-lead window. Keep those references visible when editing.
   const serviceIds = new Set((services ?? []).map(service => service.id))
@@ -47,10 +49,11 @@ export async function GET(request: NextRequest) {
   const missingLeadIds = [...new Set((linksResult.data ?? []).map(link => link.lead_id))].filter(id => !leadIds.has(id))
   const [referencedServices, referencedLeads] = await Promise.all([
     missingServiceIds.length ? supabase.from('celebration_services').select('id, code, name, description, show_description_in_quotation, display_order, is_active').in('id', missingServiceIds) : { data: [], error: null },
-    missingLeadIds.length ? supabase.from('leads').select('id, contact_name, mobile, email').neq('status', 'expired').in('id', missingLeadIds) : { data: [], error: null },
+    missingLeadIds.length ? supabase.from('leads').select('id, contact_name, mobile, email, source').neq('status', 'expired').in('id', missingLeadIds) : { data: [], error: null },
   ])
   if (referencedServices.error || referencedLeads.error) return NextResponse.json({ error: 'Unable to load quotation references' }, { status: 500 })
-  return NextResponse.json({ quotations: quotations ?? [], items: itemsResult.data ?? [], links: linksResult.data ?? [], services: [...(services ?? []), ...(referencedServices.data ?? [])], leads: [...(leads ?? []), ...(referencedLeads.data ?? [])] })
+  const bookedQuotationIds = [...new Set([...(bookingsResult.data ?? []), ...(additionsResult.data ?? [])].map(row => row.quotation_id).filter(Boolean))]
+  return NextResponse.json({ quotations: quotations ?? [], items: itemsResult.data ?? [], links: linksResult.data ?? [], bookedQuotationIds, services: [...(services ?? []), ...(referencedServices.data ?? [])], leads: [...(leads ?? []), ...(referencedLeads.data ?? [])] })
 }
 
 export async function POST(request: NextRequest) {

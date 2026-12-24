@@ -69,11 +69,11 @@ export function BookingAmountHistory({ bookingId, compact = false }: { bookingId
   }
 
   const history = detail?.activities.filter(activity => ['amount_changed', 'additional_quotation_linked'].includes(activity.event_type)) ?? []
-  const action = detail && !['completed', 'cancelled'].includes(detail.booking.status) ? <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" className="px-2 text-xs text-violet-700" onClick={() => {
+  const action = detail && detail.booking.status !== 'cancelled' ? <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" className="px-2 text-xs text-violet-700" onClick={() => {
     setExpectedTotal(Number(detail.booking.quoted_total)); setDiscountType('fixed'); setDiscountValue(''); setReason(''); setError(''); setDiscountOpen(true)
-  }}>Add discount</Button><Button size="sm" variant="outline" className="px-2 text-xs text-violet-700" onClick={() => {
+  }}>Add discount</Button>{detail.booking.status !== 'completed' && <Button size="sm" variant="outline" className="px-2 text-xs text-violet-700" onClick={() => {
     setExpectedTotal(Number(detail.booking.quoted_total)); setAmount(String(detail.booking.quoted_total)); setReason(''); setError(''); setOpen(true)
-  }}>Alter amount</Button></div> : undefined
+  }}>Alter amount</Button>}</div> : undefined
   return <BookingCard title={compact ? "Amount Alteration" : "Amount Alteration History"} icon={ArrowLeftRight} action={action}>
     {!compact && <p className="text-sm text-slate-600">Amount changes are saved with the administrator, date, and reason.</p>}
     {error && <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}

@@ -1,5 +1,7 @@
 'use client'
 
+import { ReferralBonuses } from './ReferralBonuses'
+
 import Image from 'next/image'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -136,7 +138,7 @@ export function BookingWorkspace({ id }: { id: string }) {
           </div>
         </TabsContent>
         <TabsContent value="services" className="mt-0 space-y-4"><BookingServices id={id} /><AdditionalQuotationLinker bookingId={id} /><BookingAmountHistory bookingId={id} /><BookingLeads id={id} /></TabsContent>
-        <TabsContent value="payments" className="mt-0 space-y-4"><BookingActionPanel onMount={consumeAction}><CustomerPayments bookingId={id} initialAction={action === 'payment'} /><ExpenseTracking bookingId={id} initialAction={action === 'expense'} /></BookingActionPanel></TabsContent>
+        <TabsContent value="payments" className="mt-0 space-y-4"><BookingActionPanel onMount={consumeAction}><CustomerPayments bookingId={id} initialAction={action === 'payment'} /><ExpenseTracking bookingId={id} initialAction={action === 'expense'} /><ReferralBonuses bookingId={id} /></BookingActionPanel></TabsContent>
         <TabsContent value="planning" className="mt-0"><BookingActionPanel onMount={consumeAction}><EventPlanning bookingId={id} initialAction={action === 'task'} /></BookingActionPanel></TabsContent>
         <TabsContent value="vendors" className="mt-0"><BookingActionPanel onMount={consumeAction}><VendorCoordination bookingId={id} initialAction={action === 'vendor'} /></BookingActionPanel></TabsContent>
         <TabsContent value="history" className="mt-0"><BookingWorkspaceHistory bookingId={id} /></TabsContent>

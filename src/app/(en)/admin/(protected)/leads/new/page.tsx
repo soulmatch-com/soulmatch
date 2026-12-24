@@ -47,6 +47,7 @@ export default function NewLeadPage() {
             <Field label="Name" required icon={UserRound}><input required name="contactName" maxLength={150} placeholder="Enter customer name" className={inputClass} /></Field>
             <Field label="Mobile Number" required icon={Phone}><input required name="mobile" inputMode="tel" minLength={7} maxLength={30} placeholder="Enter mobile number" className={inputClass} /></Field>
             <Field label="Email" icon={Mail}><input name="email" type="email" maxLength={320} placeholder="Enter email address" className={inputClass} /></Field>
+            <Field label="From place / city"><input name="city" maxLength={150} placeholder="Enter customer’s city or place" className={inputClass} /></Field>
             <Field label="Lead Source" required icon={Instagram}><select required name="source" defaultValue="instagram" className={inputClass}>{sources.map(source => <option key={source} value={source}>{label(source)}</option>)}</select></Field>
           </div>
         </Panel>

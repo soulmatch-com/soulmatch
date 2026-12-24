@@ -13,6 +13,7 @@ const packageTypes = ['basic', 'premium'] as const
 const createLeadSchema = z.object({
   source: z.enum(sources),
   contactName: z.string().trim().min(1).max(150),
+  city: z.string().trim().max(150).optional().or(z.literal('')),
   mobile: z.string().trim().min(7).max(30).optional().or(z.literal('')),
   email: z.string().trim().email().max(320).optional().or(z.literal('')),
   requirementSummary: z.string().trim().max(2000).optional().or(z.literal('')),
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
   }
   if (query) {
     const safeQuery = query.replace(/[,().]/g, ' ')
-    leadsQuery = leadsQuery.or(`contact_name.ilike.%${safeQuery}%,mobile.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%`)
+    leadsQuery = leadsQuery.or(`contact_name.ilike.%${safeQuery}%,mobile.ilike.%${safeQuery}%,email.ilike.%${safeQuery}%,city.ilike.%${safeQuery}%`)
   }
 
   const { data, error, count } = await leadsQuery
@@ -95,6 +96,7 @@ export async function POST(request: NextRequest) {
     source: input.source,
     status: isPastEventDate(input.eventDate) ? 'expired' : input.status,
     contact_name: input.contactName,
+    city: input.city || null,
     mobile: input.mobile || null,
     email: input.email || null,
     requirement_summary: input.requirementSummary || null,

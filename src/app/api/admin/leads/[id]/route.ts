@@ -10,6 +10,7 @@ const eventSessions = ['one_session', 'two_sessions'] as const
 const packageTypes = ['basic', 'premium'] as const
 const updateSchema = z.object({
   contactName: z.string().trim().min(1).max(150).optional(),
+  city: z.string().trim().max(150).nullable().optional(),
   mobile: z.string().trim().min(7).max(30).optional().or(z.literal('')),
   email: z.string().trim().email().max(320).optional().or(z.literal('')),
   status: z.enum(statuses).optional(),
@@ -72,6 +73,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (duplicate) return NextResponse.json({ error: `A lead already exists for ${duplicate.contact_name}`, leadId: duplicate.id }, { status: 409 })
   const update = {
     ...(input.contactName !== undefined ? { contact_name: input.contactName } : {}),
+    ...(input.city !== undefined ? { city: input.city || null } : {}),
     ...(input.mobile !== undefined ? { mobile: input.mobile || null } : {}),
     ...(input.email !== undefined ? { email: input.email.toLowerCase() || null } : {}),
     ...(nextStatus !== undefined ? { status: nextStatus } : {}),

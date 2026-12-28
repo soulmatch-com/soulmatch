@@ -33,7 +33,7 @@ export async function getPublishedBlogPosts(localeInput: unknown, options: unkno
   if (!locale.success) return { items: [] as PublicBlogListItem[], page: 1, pageSize: 20, total: 0 }
   const { page, pageSize } = publicListOptionsSchema.parse(options)
   const db = createAdminClient()
-  const { data, error, count } = await db.from('blog_post_translations').select('locale, status, title, excerpt, updated_at, blog_posts!inner(slug, status, featured_image_url, featured_image_alt, published_at, updated_at)', { count: 'exact' }).eq('locale', locale.data).eq('status', 'published').eq('blog_posts.status', 'published').order('published_at', { ascending: false, foreignTable: 'blog_posts' }).range((page - 1) * pageSize, page * pageSize - 1)
+  const { data, error, count } = await db.from('blog_post_translations').select('locale, status, title, excerpt, updated_at, blog_posts!inner(slug, status, featured_image_url, featured_image_alt, published_at, updated_at)', { count: 'exact' }).eq('locale', locale.data).eq('status', 'published').eq('blog_posts.status', 'published').order('blog_posts(published_at)', { ascending: false, nullsFirst: false }).order('blog_posts(slug)', { ascending: true }).range((page - 1) * pageSize, page * pageSize - 1)
   if (error) publicReadError(error)
   const items = ((data ?? []) as unknown as PublicTranslationRow[]).map(toListItem).filter((item): item is PublicBlogListItem => item !== null)
   return { items, page, pageSize, total: count ?? 0 }

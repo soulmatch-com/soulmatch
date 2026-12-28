@@ -76,11 +76,11 @@ export default function LeadsPage() {
     setOverdue(selected === 'overdue'); setIncludeCompleted(true); setInsight(selected); setPage(1)
   }
   const cards = [
-    { title: 'New today', value: stats?.newToday, icon: Users, iconClass: 'bg-violet-50 text-violet-600', valueClass: 'text-blue-700' },
-    { title: 'Upcoming follow-ups', value: stats?.pendingFollowUps, icon: CalendarDays, iconClass: 'bg-orange-50 text-amber-700', valueClass: 'text-amber-700' },
-    { title: 'Overdue', value: stats?.overdueFollowUps, icon: CircleAlert, iconClass: 'bg-rose-50 text-rose-600', valueClass: 'text-rose-700' },
-    { title: 'Confirmed', value: stats?.confirmed, icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-700', valueClass: 'text-emerald-700' },
-  ]
+    { title: 'New today', value: stats?.newToday, icon: Users, iconClass: 'bg-violet-50 text-violet-600', valueClass: 'text-blue-700', filter: 'newToday' },
+    { title: 'Upcoming follow-ups', value: stats?.pendingFollowUps, icon: CalendarDays, iconClass: 'bg-orange-50 text-amber-700', valueClass: 'text-amber-700', filter: 'upcoming' },
+    { title: 'Overdue', value: stats?.overdueFollowUps, icon: CircleAlert, iconClass: 'bg-rose-50 text-rose-600', valueClass: 'text-rose-700', filter: 'overdue' },
+    { title: 'Confirmed', value: stats?.confirmed, icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-700', valueClass: 'text-emerald-700', filter: 'confirmed' },
+  ] as const
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
@@ -89,10 +89,10 @@ export default function LeadsPage() {
     {statsError && <p role="alert" className="mb-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">Unable to load lead insights.</p>}
     <div className="grid min-w-0 gap-5 2xl:grid-cols-[minmax(0,1fr)_280px]">
       <div className="min-w-0 space-y-5">
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ title, value, icon: Icon, iconClass, valueClass }) => <div key={title} className="flex min-w-0 items-center gap-3 rounded-xl border border-violet-100 bg-white p-4 shadow-sm"><span className={`rounded-xl p-3 ${iconClass}`}><Icon className="size-6" /></span><div className="min-w-0"><p className="text-sm text-slate-600">{title}</p><p className={`mt-1 text-2xl font-bold ${valueClass}`}>{value ?? '—'}</p></div></div>)}</div>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ title, value, icon: Icon, iconClass, valueClass, filter }) => <button type="button" key={title} onClick={() => selectInsight(filter)} aria-pressed={insight === filter} className="flex min-w-0 items-center gap-3 rounded-xl border border-violet-100 bg-white p-4 text-left shadow-sm hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600"><span className={`rounded-xl p-3 ${iconClass}`}><Icon className="size-6" /></span><span className="min-w-0"><span className="block text-sm text-slate-600">{title}</span><span className={`mt-1 block text-2xl font-bold ${valueClass}`}>{value ?? '—'}</span></span></button>)}</div>
         <div className="grid gap-3 rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_160px_160px_160px_auto]">
           <label className="relative"><span className="sr-only">Search leads</span><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-violet-500" /><input className={`${inputClass} pl-9`} value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Search name, mobile, email or city" /></label>
-          <select aria-label="Lead status" className={inputClass} value={status} onChange={event => { setStatus(event.target.value); setOverdue(false); setInsight(null); setPage(1) }}>{statuses.map(item => <option key={item} value={item}>{item === 'all' ? 'All active leads' : label(item)}</option>)}</select>
+          <select aria-label="Lead status" className={inputClass} value={status} onChange={event => { const selected = event.target.value; setStatus(selected); if (selected === 'confirmed' || selected === 'completed') setIncludeCompleted(true); setOverdue(false); setInsight(null); setPage(1) }}>{statuses.map(item => <option key={item} value={item}>{item === 'all' ? 'All active leads' : label(item)}</option>)}</select>
           <select aria-label="Lead source" className={inputClass} value={source} onChange={event => { setSource(event.target.value); setPage(1) }}>{sources.map(item => <option key={item} value={item}>{item === 'all' ? 'All sources' : label(item)}</option>)}</select>
           <label><span className="sr-only">Event date</span><input aria-label="Event date" type="date" className={inputClass} value={eventDate} onChange={event => { setEventDate(event.target.value); setPage(1) }} /></label>
           <Button variant="outline" className="h-11 border-violet-200 text-violet-800" onClick={reset}><RotateCcw className="mr-2 size-4" />Reset</Button>

@@ -15,6 +15,7 @@ const statusClass: Record<string, string> = { new: 'bg-blue-100 text-blue-800', 
 const eventLabels: Record<string, string> = { '60th-marriage': '60th Marriage', '70th-marriage': '70th Marriage', '80th-marriage': '80th Marriage' }
 const sessions: Record<string, string> = { one_session: '1 session', two_sessions: '2 sessions' }
 const inputClass = 'h-11 min-w-0 w-full rounded-lg border border-violet-100 bg-white px-3 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-violet-300'
+const activeFilterClass = 'border-violet-600 bg-violet-50 ring-1 ring-violet-600'
 const dateLabel = (value: string | null, dateOnly = false) => value ? new Date(dateOnly ? `${value}T00:00:00` : value).toLocaleDateString('en-IN', { timeZone: dateOnly ? undefined : 'Asia/Kolkata' }) : '—'
 
 export default function LeadsPage() {
@@ -27,6 +28,7 @@ export default function LeadsPage() {
   const [source, setSource] = useState('all')
   const [search, setSearch] = useState('')
   const [eventDate, setEventDate] = useState('')
+  const [eventMonth, setEventMonth] = useState('')
   const [overdue, setOverdue] = useState(false)
   const [insight, setInsight] = useState<Insight | null>(null)
   const [includeCompleted, setIncludeCompleted] = useState(false)
@@ -53,6 +55,7 @@ export default function LeadsPage() {
       if (source !== 'all') params.set('source', source)
       if (search.trim()) params.set('q', search.trim())
       if (eventDate) params.set('eventDate', eventDate)
+      if (eventMonth) params.set('eventMonth', eventMonth)
       if (overdue) params.set('followUp', 'overdue')
       if (insight === 'upcoming') params.set('followUp', 'upcoming')
       if (insight === 'newToday') params.set('created', 'today')
@@ -68,11 +71,11 @@ export default function LeadsPage() {
       } finally { if (!controller.signal.aborted) setLoading(false) }
     }, 250)
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [status, source, search, eventDate, overdue, page, pageSize, includeCompleted, insight])
+  }, [status, source, search, eventDate, eventMonth, overdue, page, pageSize, includeCompleted, insight])
 
-  const reset = () => { setSearch(''); setSource('all'); setStatus('all'); setEventDate(''); setOverdue(false); setInsight(null); setIncludeCompleted(false); setPage(1) }
+  const reset = () => { setSearch(''); setSource('all'); setStatus('all'); setEventDate(''); setEventMonth(''); setOverdue(false); setInsight(null); setIncludeCompleted(false); setPage(1) }
   const selectInsight = (selected: Insight) => {
-    setSearch(''); setSource('all'); setEventDate(''); setStatus(selected === 'confirmed' ? 'confirmed' : 'all')
+    setSearch(''); setSource('all'); setEventDate(''); setEventMonth(''); setStatus(selected === 'confirmed' ? 'confirmed' : 'all')
     setOverdue(selected === 'overdue'); setIncludeCompleted(true); setInsight(selected); setPage(1)
   }
   const cards = [
@@ -84,17 +87,18 @@ export default function LeadsPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
-    <div className="mb-5 flex justify-end"><Button asChild className="h-11 bg-violet-800 hover:bg-violet-900"><Link href="/admin/leads/new"><Plus className="mr-2 size-4" />Add Lead</Link></Button></div>
+    <div className="mb-5 flex flex-wrap justify-end gap-2"><Button asChild variant="outline" className="h-11"><Link href="/admin/reports/leads">Leads report</Link></Button><Button asChild className="h-11 bg-violet-800 hover:bg-violet-900"><Link href="/admin/leads/new"><Plus className="mr-2 size-4" />Add Lead</Link></Button></div>
     {error && <p role="alert" className="mb-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
     {statsError && <p role="alert" className="mb-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">Unable to load lead insights.</p>}
     <div className="grid min-w-0 gap-5 2xl:grid-cols-[minmax(0,1fr)_280px]">
       <div className="min-w-0 space-y-5">
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ title, value, icon: Icon, iconClass, valueClass, filter }) => <button type="button" key={title} onClick={() => selectInsight(filter)} aria-pressed={insight === filter} className="flex min-w-0 items-center gap-3 rounded-xl border border-violet-100 bg-white p-4 text-left shadow-sm hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-600"><span className={`rounded-xl p-3 ${iconClass}`}><Icon className="size-6" /></span><span className="min-w-0"><span className="block text-sm text-slate-600">{title}</span><span className={`mt-1 block text-2xl font-bold ${valueClass}`}>{value ?? '—'}</span></span></button>)}</div>
-        <div className="grid gap-3 rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_160px_160px_160px_auto]">
-          <label className="relative"><span className="sr-only">Search leads</span><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-violet-500" /><input className={`${inputClass} pl-9`} value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Search name, mobile, email or city" /></label>
-          <select aria-label="Lead status" className={inputClass} value={status} onChange={event => { const selected = event.target.value; setStatus(selected); if (selected === 'confirmed' || selected === 'completed') setIncludeCompleted(true); setOverdue(false); setInsight(null); setPage(1) }}>{statuses.map(item => <option key={item} value={item}>{item === 'all' ? 'All active leads' : label(item)}</option>)}</select>
-          <select aria-label="Lead source" className={inputClass} value={source} onChange={event => { setSource(event.target.value); setPage(1) }}>{sources.map(item => <option key={item} value={item}>{item === 'all' ? 'All sources' : label(item)}</option>)}</select>
-          <label><span className="sr-only">Event date</span><input aria-label="Event date" type="date" className={inputClass} value={eventDate} onChange={event => { setEventDate(event.target.value); setPage(1) }} /></label>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ title, value, icon: Icon, iconClass, valueClass, filter }) => <button type="button" key={title} onClick={() => selectInsight(filter)} aria-pressed={insight === filter} className="flex min-w-0 items-center gap-3 rounded-xl border border-violet-100 bg-white p-4 text-left shadow-sm hover:bg-violet-50 aria-pressed:border-violet-600 aria-pressed:bg-violet-50 aria-pressed:ring-1 aria-pressed:ring-violet-600 focus-visible:outline-2 focus-visible:outline-violet-600"><span className={`rounded-xl p-3 ${iconClass}`}><Icon className="size-6" /></span><span className="min-w-0"><span className="block text-sm text-slate-600">{title}</span><span className={`mt-1 block text-2xl font-bold ${valueClass}`}>{value ?? '—'}</span></span></button>)}</div>
+        <div className="grid min-w-0 grid-cols-1 items-center gap-3 rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-3">
+          <label className="relative"><span className="sr-only">Search leads</span><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-violet-500" /><input className={`${inputClass} pl-9 ${search.trim() ? activeFilterClass : ''}`} value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Search name, mobile, email or city" /></label>
+          <select aria-label="Lead status" className={`${inputClass} ${status !== 'all' ? activeFilterClass : ''}`} value={status} onChange={event => { const selected = event.target.value; setStatus(selected); if (selected === 'confirmed' || selected === 'completed') setIncludeCompleted(true); setOverdue(false); setInsight(null); setPage(1) }}>{statuses.map(item => <option key={item} value={item}>{item === 'all' ? 'All active leads' : label(item)}</option>)}</select>
+          <select aria-label="Lead source" className={`${inputClass} ${source !== 'all' ? activeFilterClass : ''}`} value={source} onChange={event => { setSource(event.target.value); setPage(1) }}>{sources.map(item => <option key={item} value={item}>{item === 'all' ? 'All sources' : label(item)}</option>)}</select>
+          <label><span className="sr-only">Event month</span><input aria-label="Event month" type="month" className={`${inputClass} ${eventMonth ? activeFilterClass : ''}`} value={eventMonth} onChange={event => { setEventMonth(event.target.value); setEventDate(''); setPage(1) }} /></label>
+          <label><span className="sr-only">Event date</span><input aria-label="Event date" type="date" className={`${inputClass} ${eventDate ? activeFilterClass : ''}`} value={eventDate} onChange={event => { setEventDate(event.target.value); setEventMonth(''); setPage(1) }} /></label>
           <Button variant="outline" className="h-11 border-violet-200 text-violet-800" onClick={reset}><RotateCcw className="mr-2 size-4" />Reset</Button>
         </div>
         <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={includeCompleted} onChange={event => { setIncludeCompleted(event.target.checked); setPage(1) }} />Include leads for completed bookings</label>

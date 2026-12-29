@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
   const page = Math.max(1, Math.min(100000, Number.parseInt(params.get('page') || '1', 10) || 1))
   const pageSize = [5, 10, 25, 50].includes(Number(params.get('pageSize'))) ? Number(params.get('pageSize')) : 5
   const eventDate = params.get('eventDate')
+  const eventMonth = params.get('eventMonth')
   const supabase = createAdminClient()
 
   const { error: expiryError } = await supabase.from('leads').update({ status: 'expired' }).lt('event_date', indiaToday()).in('status', expirableLeadStatuses)
@@ -53,10 +54,15 @@ export async function GET(request: NextRequest) {
   let leadsQuery = supabase.from('leads').select(includeCompletedBookings ? '*' : '*, completed_booking_links:celebration_booking_leads(celebration_bookings!inner(status))', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: false }).range((page - 1) * pageSize, page * pageSize - 1)
   if (!includeCompletedBookings) leadsQuery = leadsQuery.eq('completed_booking_links.celebration_bookings.status', 'completed').is('completed_booking_links', null)
   if (status === 'expired') leadsQuery = leadsQuery.eq('status', 'expired')
-  else leadsQuery = leadsQuery.neq('status', 'expired')
+  else if (!eventMonth && !eventDate) leadsQuery = leadsQuery.neq('status', 'expired')
   if (statuses.includes(status as (typeof statuses)[number]) && status !== 'expired') leadsQuery = leadsQuery.eq('status', status)
   if (sources.includes(source as (typeof sources)[number])) leadsQuery = leadsQuery.eq('source', source)
   if (eventDate && /^\d{4}-\d{2}-\d{2}$/.test(eventDate)) leadsQuery = leadsQuery.eq('event_date', eventDate)
+  if (eventMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(eventMonth)) {
+    const [year, month] = eventMonth.split('-').map(Number)
+    const nextMonth = `${month === 12 ? year + 1 : year}-${String(month === 12 ? 1 : month + 1).padStart(2, '0')}-01`
+    leadsQuery = leadsQuery.gte('event_date', `${eventMonth}-01`).lt('event_date', nextMonth)
+  }
   if (params.get('followUp') === 'overdue') leadsQuery = leadsQuery.in('status', expirableLeadStatuses).lt('next_follow_up_at', new Date().toISOString())
   if (params.get('followUp') === 'upcoming') leadsQuery = leadsQuery.in('status', expirableLeadStatuses).gte('next_follow_up_at', new Date().toISOString())
   if (params.get('created') === 'today') {
